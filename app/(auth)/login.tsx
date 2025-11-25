@@ -1,23 +1,23 @@
-import { Colors } from '@/constants/Colors';
-import { BorderRadius, FontSizes, Spacing } from '@/constants/Spacing';
-import { useAppDispatch, useAppSelector } from '@/hooks/useAppDispatch';
-import { clearError, login } from '@/store/slices/authSlice';
-import { LoginFormValues, loginValidationSchema } from '@/utils/validation';
-import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { Formik } from 'formik';
 import React, { useEffect } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
+  View,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
+import { Formik } from 'formik';
+import { useRouter } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { useAppDispatch, useAppSelector } from '@/hooks/useAppDispatch';
+import { login, clearError } from '@/store/slices/authSlice';
+import { loginValidationSchema, LoginFormValues } from '@/utils/validation';
+import { Colors } from '@/constants/Colors';
+import { Spacing, FontSizes, BorderRadius } from '@/constants/Spacing';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -112,7 +112,7 @@ export default function LoginScreen() {
                 onPress={() => router.push('/(auth)/register')}
               >
                 <Text style={styles.linkText}>
-                  Don &apos;t have an account? <Text style={styles.linkTextBold}>Register</Text>
+                  Don't have an account? <Text style={styles.linkTextBold}>Register</Text>
                 </Text>
               </TouchableOpacity>
 

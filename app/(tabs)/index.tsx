@@ -1,96 +1,476 @@
-import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { EmptyState } from '@/components/EmptyState';
+import { SportCard } from '@/components/SportCard';
+import { Colors } from '@/constants/Colors';
+import { BorderRadius, FontSizes, Spacing } from '@/constants/Spacing';
+import { useAppDispatch, useAppSelector } from '@/hooks/useAppDispatch';
+import {
+    getEventsByDay
+} from '@/lib/sportsApi';
+import { getTeams } from '@/store/slices/sportsSlice';
+import { Event } from '@/types/sport.types';
+import { Feather } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Dimensions,
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
+} from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+const { width } = Dimensions.get('window');
 
-import { useAuth } from '@/lib/auth';
-import { useEffect } from 'react';
+const POPULAR_LEAGUES = [
+  { id: '4328', name: 'Premier League', icon: '⚽' },
+  { id: '4335', name: 'La Liga', icon: '⚽' },
+  { id: '4332', name: 'Serie A', icon: '⚽' },
+  { id: '4331', name: 'Bundesliga', icon: '⚽' },
+];
+
+const POPULAR_SPORTS = [
+  { name: 'Soccer', icon: '⚽', color: '#4CAF50' },
+  { name: 'Basketball', icon: '🏀', color: '#FF9800' },
+  { name: 'American Football', icon: '🏈', color: '#9C27B0' },
+  { name: 'Baseball', icon: '⚾', color: '#2196F3' },
+  { name: 'Ice Hockey', icon: '🏒', color: '#00BCD4' },
+  { name: 'Tennis', icon: '🎾', color: '#CDDC39' },
+];
 
 export default function HomeScreen() {
-  const { user, logout } = useAuth();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { teams, loading } = useAppSelector((state) => state.sports);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [todayEvents, setTodayEvents] = useState<Event[]>([]);
+  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [selectedSport, setSelectedSport] = useState('Soccer');
+
+  const loadTodayEvents = useCallback(async () => {
+    setLoadingEvents(true);
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const events = await getEventsByDay(today, selectedSport);
+      setTodayEvents(events.slice(0, 5)); // Show only first 5 events
+    } catch (error) {
+      console.error('Error loading events:', error);
+      setTodayEvents([]);
+    } finally {
+      setLoadingEvents(false);
+    }
+  }, [selectedSport]);
 
   useEffect(() => {
-    // no-op, placeholder if you want to load extra data for the user
-  }, [user]);
+    dispatch(getTeams('Arsenal'));
+    loadTodayEvents();
+  }, [dispatch, loadTodayEvents]);
 
-  const handleLogout = async () => {
-    try {
-      await logout();
-      router.replace('/(auth)/login');
-    } catch (error) {
-      console.log('Error during logout:', error);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([
+      dispatch(getTeams(searchQuery || 'Arsenal')),
+      loadTodayEvents(),
+    ]);
+    setRefreshing(false);
+  };
+
+  const handleSearch = () => {
+    if (searchQuery.trim()) {
+      dispatch(getTeams(searchQuery));
     }
   };
 
+  const handleCardPress = (teamId: string) => {
+    router.push(`/details/${teamId}`);
+  };
+
+  const handleLeaguePress = (leagueId: string, leagueName: string) => {
+    router.push(`/leagues/${leagueId}`);
+  };
+
+  const handleSportPress = (sport: string) => {
+    setSelectedSport(sport);
+    setSearchQuery('');
+    dispatch(getTeams(sport));
+    // Reload today's events for the selected sport
+    setTimeout(() => loadTodayEvents(), 100);
+  };
+
+  const handleEventPress = (eventId: string) => {
+    router.push(`/events/${eventId}`);
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">
-          Welcome to Sportify{user?.username ? `, ${user.username}` : user?.firstName ? `, ${user.firstName}` : ''}! 🎉
-        </ThemedText>
-        <HelloWave />
-      </ThemedView>
+    <View style={styles.container}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[Colors.light.primary]}
+            tintColor={Colors.light.primary}
+          />
+        }
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.greeting}>Welcome to Sportify! 👋</Text>
+            <Text style={styles.subGreeting}>Discover sports around the world</Text>
+          </View>
+        </View>
 
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Sports Features</ThemedText>
-        <ThemedText>
-          • Live Matches & Scores
-        </ThemedText>
-        <ThemedText>
-          • Player Profiles
-        </ThemedText>
-        <ThemedText>
-          • Team Statistics
-        </ThemedText>
-        <ThemedText>
-          • Favorite Teams
-        </ThemedText>
-      </ThemedView>
+        {/* Search */}
+        <View style={styles.searchContainer}>
+          <View style={styles.searchInputContainer}>
+            <Feather name="search" size={20} color={Colors.light.textSecondary} style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search teams, players, leagues..."
+              placeholderTextColor={Colors.light.textSecondary}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onSubmitEditing={handleSearch}
+              returnKeyType="search"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Feather name="x" size={20} color={Colors.light.textSecondary} />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
+            <Feather name="arrow-right" size={24} color="#fff" />
+          </TouchableOpacity>
+        </View>
 
-      <ThemedView style={styles.stepContainer}>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <ThemedText type="defaultSemiBold" style={{ color: 'white' }}>
-            Logout
-          </ThemedText>
-        </TouchableOpacity>
-      </ThemedView>
-    </ParallaxScrollView>
+        {/* Sports Categories */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Browse by Sport</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {POPULAR_SPORTS.map((sport) => (
+              <TouchableOpacity
+                key={sport.name}
+                style={[
+                  styles.sportCard,
+                  { backgroundColor: sport.color + '15' },
+                  selectedSport === sport.name && { borderColor: sport.color, borderWidth: 2 },
+                ]}
+                onPress={() => handleSportPress(sport.name)}
+              >
+                <Text style={styles.sportIcon}>{sport.icon}</Text>
+                <Text style={[styles.sportName, { color: sport.color }]}>{sport.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Today's Matches */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Today&apos;s Matches</Text>
+            <TouchableOpacity onPress={() => router.push('/explore')}>
+              <Text style={styles.seeAll}>See All</Text>
+            </TouchableOpacity>
+          </View>
+          {loadingEvents ? (
+            <ActivityIndicator size="small" color={Colors.light.primary} />
+          ) : todayEvents.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {todayEvents.map((event) => (
+                <TouchableOpacity
+                  key={event.idEvent}
+                  style={styles.eventCard}
+                  onPress={() => handleEventPress(event.idEvent)}
+                >
+                  <Text style={styles.eventLeague}>{event.strLeague}</Text>
+                  <View style={styles.eventMatch}>
+                    <Text style={styles.eventTeam} numberOfLines={1}>{event.strHomeTeam}</Text>
+                    <View style={styles.eventScore}>
+                      <Text style={styles.scoreText}>
+                        {event.intHomeScore ?? '-'} : {event.intAwayScore ?? '-'}
+                      </Text>
+                    </View>
+                    <Text style={styles.eventTeam} numberOfLines={1}>{event.strAwayTeam}</Text>
+                  </View>
+                  <Text style={styles.eventTime}>{event.strTime || 'TBD'}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          ) : (
+            <Text style={styles.noEvents}>No matches scheduled for today</Text>
+          )}
+        </View>
+
+        {/* Popular Leagues */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Popular Leagues</Text>
+          <View style={styles.leaguesGrid}>
+            {POPULAR_LEAGUES.map((league) => (
+              <TouchableOpacity
+                key={league.id}
+                style={styles.leagueCard}
+                onPress={() => handleLeaguePress(league.id, league.name)}
+              >
+                <Text style={styles.leagueIcon}>{league.icon}</Text>
+                <Text style={styles.leagueName} numberOfLines={2}>{league.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Featured Teams */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Featured Teams</Text>
+            <TouchableOpacity onPress={() => router.push('/explore')}>
+              <Text style={styles.seeAll}>See All</Text>
+            </TouchableOpacity>
+          </View>
+          {loading && !refreshing ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={Colors.light.primary} />
+              <Text style={styles.loadingText}>Loading teams...</Text>
+            </View>
+          ) : teams.length > 0 ? (
+            teams.slice(0, 5).map((team) => (
+              <SportCard key={team.idTeam} team={team} onPress={() => handleCardPress(team.idTeam)} />
+            ))
+          ) : (
+            <EmptyState
+              icon="search"
+              title="No teams found"
+              subtitle="Try searching for another team or league"
+            />
+          )}
+        </View>
+
+        {/* Quick Actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.quickActions}>
+            <TouchableOpacity 
+              style={styles.actionButton}
+              onPress={() => router.push('/players')}
+            >
+              <Feather name="users" size={24} color={Colors.light.primary} />
+              <Text style={styles.actionText}>Search Players</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.actionButton}
+              onPress={() => router.push('/favourites')}
+            >
+              <Feather name="heart" size={24} color={Colors.light.error} />
+              <Text style={styles.actionText}>Favourites</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    backgroundColor: Colors.light.background,
+  },
+  header: {
+    padding: Spacing.lg,
+    paddingTop: Spacing.xl,
+    backgroundColor: Colors.light.primary,
+  },
+  greeting: {
+    fontSize: FontSizes.xl,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 4,
+  },
+  subGreeting: {
+    fontSize: FontSizes.md,
+    color: '#fff',
+    opacity: 0.9,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  searchInputContainer: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    backgroundColor: Colors.light.card,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  searchIcon: {
+    marginRight: Spacing.sm,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  searchInput: {
+    flex: 1,
+    padding: Spacing.sm,
+    fontSize: FontSizes.md,
+    color: Colors.light.text,
   },
-  logoutButton: {
-    backgroundColor: '#ef4444',
-    padding: 12,
-    borderRadius: 8,
+  searchButton: {
+    backgroundColor: Colors.light.primary,
+    borderRadius: BorderRadius.md,
+    width: 50,
+    justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 10,
+    shadowColor: Colors.light.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
-});
+  section: {
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.md,
+  },
+  sectionTitle: {
+    fontSize: FontSizes.lg,
+    fontWeight: 'bold',
+    color: Colors.light.text,
+    marginBottom: Spacing.md,
+  },
+  seeAll: {
+    fontSize: FontSizes.sm,
+    color: Colors.light.primary,
+    fontWeight: '600',
+  },
+  sportCard: {
+    width: 100,
+    height: 100,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.sm,
+    marginRight: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  sportIcon: {
+    fontSize: 32,
+    marginBottom: Spacing.xs,
+  },
+  sportName: {
+    fontSize: FontSizes.xs,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  eventCard: {
+    width: width * 0.7,
+    backgroundColor: Colors.light.card,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginRight: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  eventLeague: {
+    fontSize: FontSizes.xs,
+    color: Colors.light.textSecondary,
+    marginBottom: Spacing.sm,
+  },
+  eventMatch: {
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  eventTeam: {
+    fontSize: FontSizes.sm,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  eventScore: {
+    backgroundColor: Colors.light.primary + '15',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    marginVertical: Spacing.xs,
+  },
+  scoreText: {
+    fontSize: FontSizes.lg,
+    fontWeight: 'bold',
+    color: Colors.light.primary,
+  },
+  eventTime: {
+    fontSize: FontSizes.xs,
+    color: Colors.light.textSecondary,
+    textAlign: 'center',
+  },
+  noEvents: {
+    fontSize: FontSizes.sm,
+    color: Colors.light.textSecondary,
+    textAlign: 'center',
+    paddingVertical: Spacing.md,
+  },
+  leaguesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  leagueCard: {
+    width: (width - Spacing.md * 3) / 2,
+    backgroundColor: Colors.light.card,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  leagueIcon: {
+    fontSize: 32,
+    marginBottom: Spacing.sm,
+  },
+  leagueName: {
+    fontSize: FontSizes.sm,
+    fontWeight: '600',
+    textAlign: 'center',
+    color: Colors.light.text,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  actionButton: {
+    flex: 1,
+    backgroundColor: Colors.light.card,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  actionText: {
+    fontSize: FontSizes.sm,
+    fontWeight: '600',
+    color: Colors.light.text,
+    marginTop: Spacing.xs,
+  },
+  loadingContainer: {
+    paddingVertical: Spacing.xl,
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: Spacing.md,
+    fontSize: FontSizes.md,
+    color: Colors.light.textSecondary,
+  },
+}); 
