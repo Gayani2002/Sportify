@@ -11,6 +11,7 @@ export interface User {
 export interface AuthResponse {
   user: User;
   token: string;
+  refreshToken?: string;
 }
 
 export interface LoginCredentials {
@@ -30,6 +31,7 @@ export interface RegisterData {
 export interface AuthState {
   user: User | null;
   token: string | null;
+  refreshToken: string | null;
   loading: boolean;
   error: string | null;
 }

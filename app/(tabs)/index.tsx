@@ -4,7 +4,7 @@ import { Colors } from '@/constants/Colors';
 import { BorderRadius, FontSizes, Spacing } from '@/constants/Spacing';
 import { useAppDispatch, useAppSelector } from '@/hooks/useAppDispatch';
 import {
-    getEventsByDay
+  getEventsByDay
 } from '@/lib/sportsApi';
 import { getTeams } from '@/store/slices/sportsSlice';
 import { Event } from '@/types/sport.types';
@@ -12,15 +12,15 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Dimensions,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  Dimensions,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
 
 const { width } = Dimensions.get('window');
@@ -107,6 +107,38 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.greeting}>Welcome to Sportify! </Text>
+          <Text style={styles.subGreeting}>Discover sports around the world</Text>
+        </View>
+      </View>
+
+      {/* Search */}
+      <View style={styles.searchContainer}>
+        <View style={styles.searchInputContainer}>
+          <Feather name="search" size={20} color={Colors.light.textSecondary} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search teams, players, leagues..."
+            placeholderTextColor={Colors.light.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearch}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Feather name="x" size={20} color={Colors.light.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
+        <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
+          <Feather name="arrow-right" size={24} color="#fff" />
+        </TouchableOpacity>
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -118,38 +150,6 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Welcome to Sportify! 👋</Text>
-            <Text style={styles.subGreeting}>Discover sports around the world</Text>
-          </View>
-        </View>
-
-        {/* Search */}
-        <View style={styles.searchContainer}>
-          <View style={styles.searchInputContainer}>
-            <Feather name="search" size={20} color={Colors.light.textSecondary} style={styles.searchIcon} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search teams, players, leagues..."
-              placeholderTextColor={Colors.light.textSecondary}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              onSubmitEditing={handleSearch}
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Feather name="x" size={20} color={Colors.light.textSecondary} />
-              </TouchableOpacity>
-            )}
-          </View>
-          <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
-            <Feather name="arrow-right" size={24} color="#fff" />
-          </TouchableOpacity>
-        </View>
-
         {/* Sports Categories */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Browse by Sport</Text>
@@ -284,6 +284,7 @@ const styles = StyleSheet.create({
   header: {
     padding: Spacing.lg,
     paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
     backgroundColor: Colors.light.primary,
   },
   greeting: {
@@ -301,6 +302,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: Spacing.md,
     gap: Spacing.sm,
+    backgroundColor: Colors.light.background,
   },
   searchInputContainer: {
     flex: 1,
@@ -311,6 +313,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderWidth: 1,
     borderColor: Colors.light.border,
+    height: 50,
   },
   searchIcon: {
     marginRight: Spacing.sm,
@@ -325,6 +328,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.primary,
     borderRadius: BorderRadius.md,
     width: 50,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: Colors.light.primary,
@@ -375,73 +379,92 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   eventCard: {
-    width: width * 0.7,
-    backgroundColor: Colors.light.card,
-    borderRadius: BorderRadius.md,
+    width: width * 0.65,
+    backgroundColor: '#fff',
+    borderRadius: BorderRadius.lg,
     padding: Spacing.md,
-    marginRight: Spacing.sm,
+    marginRight: Spacing.md,
     borderWidth: 1,
     borderColor: Colors.light.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   eventLeague: {
     fontSize: FontSizes.xs,
-    color: Colors.light.textSecondary,
+    color: Colors.light.primary,
+    fontWeight: '600',
     marginBottom: Spacing.sm,
+    textTransform: 'uppercase',
   },
   eventMatch: {
     alignItems: 'center',
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
   },
   eventTeam: {
-    fontSize: FontSizes.sm,
-    fontWeight: '600',
+    fontSize: FontSizes.md,
+    fontWeight: '700',
     textAlign: 'center',
-    marginBottom: 4,
+    marginBottom: Spacing.xs,
+    color: Colors.light.text,
   },
   eventScore: {
-    backgroundColor: Colors.light.primary + '15',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm,
-    marginVertical: Spacing.xs,
+    backgroundColor: Colors.light.primary,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginVertical: Spacing.sm,
+    minWidth: 80,
   },
   scoreText: {
-    fontSize: FontSizes.lg,
+    fontSize: FontSizes.xl,
     fontWeight: 'bold',
-    color: Colors.light.primary,
+    color: '#fff',
+    textAlign: 'center',
   },
   eventTime: {
-    fontSize: FontSizes.xs,
+    fontSize: FontSizes.sm,
     color: Colors.light.textSecondary,
     textAlign: 'center',
+    fontWeight: '500',
   },
   noEvents: {
     fontSize: FontSizes.sm,
     color: Colors.light.textSecondary,
     textAlign: 'center',
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.xl,
+    fontStyle: 'italic',
   },
   leaguesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   leagueCard: {
     width: (width - Spacing.md * 3) / 2,
-    backgroundColor: Colors.light.card,
-    borderRadius: BorderRadius.md,
+    backgroundColor: '#fff',
+    borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: Colors.light.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    minHeight: 100,
   },
   leagueIcon: {
-    fontSize: 32,
-    marginBottom: Spacing.sm,
+    fontSize: 40,
+    marginBottom: Spacing.md,
   },
   leagueName: {
-    fontSize: FontSizes.sm,
-    fontWeight: '600',
+    fontSize: FontSizes.md,
+    fontWeight: '700',
     textAlign: 'center',
     color: Colors.light.text,
   },

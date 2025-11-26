@@ -1,6 +1,6 @@
+import { AuthResponse, LoginCredentials, RegisterData, User } from '@/types/auth.types';
+import { League, Team } from '@/types/sport.types';
 import axios, { AxiosInstance } from 'axios';
-import { LoginCredentials, AuthResponse, RegisterData, User } from '@/types/auth.types';
-import { Team, League } from '@/types/sport.types';
 
 const SPORTS_API_BASE = 'https://www.thesportsdb.com/api/v1/json/3';
 const AUTH_API_BASE = 'https://dummyjson.com';
@@ -38,9 +38,33 @@ export const loginUser = async (
         image: response.data.image,
       },
       token: response.data.token,
+      refreshToken: response.data.refreshToken,
     };
   } catch (error: any) {
     throw new Error(error.response?.data?.message || 'Login failed');
+  }
+};
+
+export const fetchAuthenticatedUser = async (token: string): Promise<User> => {
+  try {
+    const response = await authApi.get('/auth/me', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      withCredentials: true,
+    });
+
+    return {
+      id: response.data.id,
+      username: response.data.username,
+      email: response.data.email,
+      firstName: response.data.firstName,
+      lastName: response.data.lastName,
+      gender: response.data.gender,
+      image: response.data.image,
+    };
+  } catch (error: any) {
+    throw new Error(error.response?.data?.message || 'Failed to load profile');
   }
 };
 

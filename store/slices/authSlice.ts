@@ -1,11 +1,12 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { AuthState, LoginCredentials, RegisterData, AuthResponse } from '@/types/auth.types';
 import { loginUser, registerUser } from '@/services/api';
-import { storeAuthData, getAuthData, clearAuthData } from '@/services/storage';
+import { clearAuthData, getAuthData, storeAuthData } from '@/services/storage';
+import { AuthResponse, AuthState, LoginCredentials, RegisterData } from '@/types/auth.types';
+import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 const initialState: AuthState = {
   user: null,
   token: null,
+  refreshToken: null,
   loading: false,
   error: null,
 };
@@ -56,6 +57,7 @@ const authSlice = createSlice({
     logout: (state) => {
       state.user = null;
       state.token = null;
+      state.refreshToken = null;
       clearAuthData();
     },
     clearError: (state) => {
@@ -73,6 +75,7 @@ const authSlice = createSlice({
         state.loading = false;
         state.user = action.payload.user;
         state.token = action.payload.token;
+        state.refreshToken = action.payload.refreshToken || null;
       })
       .addCase(login.rejected, (state, action) => {
         state.loading = false;
@@ -95,6 +98,7 @@ const authSlice = createSlice({
         if (action.payload) {
           state.user = action.payload.user;
           state.token = action.payload.token;
+          state.refreshToken = action.payload.refreshToken || null;
         }
       });
   },

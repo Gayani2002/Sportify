@@ -1,5 +1,5 @@
 import { Colors } from '@/constants/Colors';
-import { Spacing } from '@/constants/Spacing';
+import { FontSizes, Spacing } from '@/constants/Spacing';
 import {
     lookupPlayer,
     lookupPlayerContracts,
@@ -12,7 +12,8 @@ import {
     PlayerFormerTeam,
     PlayerHonour,
 } from '@/types/sport.types';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -27,6 +28,7 @@ import {
 
 export default function PlayerDetailScreen() {
   const { id } = useLocalSearchParams();
+  const router = useRouter();
   const [player, setPlayer] = useState<Player | null>(null);
   const [honours, setHonours] = useState<PlayerHonour[]>([]);
   const [contracts, setContracts] = useState<PlayerContract[]>([]);
@@ -35,28 +37,38 @@ export default function PlayerDetailScreen() {
   const [activeTab, setActiveTab] = useState<'info' | 'honours' | 'contracts' | 'history'>('info');
 
   useEffect(() => {
-    loadPlayerData();
-  }, [id]);
+    let mounted = true;
 
-  const loadPlayerData = async () => {
-    try {
-      const [playerData, honoursData, contractsData, formerTeamsData] = await Promise.all([
-        lookupPlayer(id as string),
-        lookupPlayerHonours(id as string),
-        lookupPlayerContracts(id as string),
-        lookupPlayerFormerTeams(id as string),
-      ]);
-      
-      setPlayer(playerData);
-      setHonours(honoursData);
-      setContracts(contractsData);
-      setFormerTeams(formerTeamsData);
-    } catch (error) {
-      console.error('Error loading player:', error);
-    } finally {
-      setLoading(false);
+    async function loadPlayerData() {
+      if (!id) return;
+      setLoading(true);
+      try {
+        const [playerData, honoursData, contractsData, formerTeamsData] = await Promise.all([
+          lookupPlayer(id as string),
+          lookupPlayerHonours(id as string),
+          lookupPlayerContracts(id as string),
+          lookupPlayerFormerTeams(id as string),
+        ]);
+
+        if (!mounted) return;
+
+        setPlayer(playerData);
+        setHonours(honoursData);
+        setContracts(contractsData);
+        setFormerTeams(formerTeamsData);
+      } catch (error) {
+        console.error('Error loading player:', error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
     }
-  };
+
+    loadPlayerData();
+
+    return () => {
+      mounted = false;
+    };
+  }, [id]);
 
   const openSocialMedia = (url?: string) => {
     if (url) Linking.openURL(url);
@@ -64,24 +76,50 @@ export default function PlayerDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={Colors.light.tint} />
+      <View style={styles.loadingContainer}>
+        <View style={styles.navbar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>Player Details</Text>
+          <View style={styles.placeholder} />
+        </View>
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={Colors.light.tint} />
+        </View>
       </View>
     );
   }
 
   if (!player) {
     return (
-      <View style={styles.centered}>
-        <Text>Player not found</Text>
+      <View style={styles.loadingContainer}>
+        <View style={styles.navbar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>Player Details</Text>
+          <View style={styles.placeholder} />
+        </View>
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>Player not found</Text>
+        </View>
       </View>
     );
   }
 
   return (
-    <>
-      <Stack.Screen options={{ title: player.strPlayer }} />
-      <ScrollView style={styles.container}>
+    <View style={styles.root}>
+      <View style={styles.navbar}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Feather name="arrow-left" size={24} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.navTitle} numberOfLines={1}>
+          {player.strPlayer || 'Player Details'}
+        </Text>
+        <View style={styles.placeholder} />
+      </View>
+      <ScrollView style={styles.scroll}>
         {/* Header */}
         <View style={styles.header}>
           <Image
@@ -234,7 +272,7 @@ export default function PlayerDetailScreen() {
           )}
         </View>
       </ScrollView>
-    </>
+    </View>
   );
 }
 
@@ -249,6 +287,41 @@ const InfoRow = ({ label, value }: { label: string; value?: string }) => {
 };
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  navbar: {
+    backgroundColor: Colors.light.tint,
+    paddingTop: 50,
+    paddingBottom: 16,
+    paddingHorizontal: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backButton: {
+    padding: 8,
+  },
+  navTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: FontSizes.lg,
+    fontWeight: '700',
+    color: '#fff',
+    marginHorizontal: Spacing.sm,
+  },
+  placeholder: {
+    width: 32,
+  },
+  scroll: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
   container: {
     flex: 1,
     backgroundColor: '#fff',

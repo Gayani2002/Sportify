@@ -2,15 +2,14 @@ import { Colors } from '@/constants/Colors';
 import { BorderRadius, FontSizes, Spacing } from '@/constants/Spacing';
 import {
     getAllLeagues,
-    getAllSports,
     getEventsByDay,
     searchPlayers,
     searchTeams,
 } from '@/lib/sportsApi';
-import { Event, League, Player, Sport, Team } from '@/types/sport.types';
+import { Event, League, Player, Team } from '@/types/sport.types';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -38,14 +37,10 @@ export default function ExploreScreen() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [leagues, setLeagues] = useState<League[]>([]);
   const [events, setEvents] = useState<Event[]>([]);
-  const [sports, setSports] = useState<Sport[]>([]);
 
-  useEffect(() => {
-    loadInitialData();
-  }, [activeTab]);
-
-  const loadInitialData = async () => {
+  const loadInitialData = useCallback(async () => {
     setLoading(true);
+    setSearchQuery(''); // Clear search when switching tabs
     try {
       switch (activeTab) {
         case 'teams':
@@ -57,12 +52,8 @@ export default function ExploreScreen() {
           setPlayers(playersData);
           break;
         case 'leagues':
-          const [leaguesData, sportsData] = await Promise.all([
-            getAllLeagues(),
-            getAllSports(),
-          ]);
+          const leaguesData = await getAllLeagues();
           setLeagues(leaguesData.slice(0, 50)); // Limit to first 50
-          setSports(sportsData);
           break;
         case 'events':
           const today = new Date().toISOString().split('T')[0];
@@ -75,7 +66,11 @@ export default function ExploreScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeTab]);
+
+  useEffect(() => {
+    loadInitialData();
+  }, [loadInitialData]);
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
@@ -260,43 +255,107 @@ export default function ExploreScreen() {
           <Text style={styles.loadingText}>Loading {activeTab}...</Text>
         </View>
       ) : (
-        <FlatList
-          data={
-            activeTab === 'teams' ? teams :
-            activeTab === 'players' ? players :
-            activeTab === 'leagues' ? leagues :
-            events
-          }
-          renderItem={
-            activeTab === 'teams' ? renderTeamItem :
-            activeTab === 'players' ? renderPlayerItem :
-            activeTab === 'leagues' ? renderLeagueItem :
-            renderEventItem
-          }
-          keyExtractor={(item: any) => 
-            activeTab === 'teams' ? item.idTeam :
-            activeTab === 'players' ? item.idPlayer :
-            activeTab === 'leagues' ? item.idLeague :
-            item.idEvent
-          }
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={[Colors.light.primary]}
-              tintColor={Colors.light.primary}
+        <>
+          {activeTab === 'teams' && (
+            <FlatList
+              data={teams}
+              renderItem={renderTeamItem}
+              keyExtractor={(item) => item.idTeam}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  colors={[Colors.light.primary]}
+                  tintColor={Colors.light.primary}
+                />
+              }
+              ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                  <Feather name="inbox" size={64} color={Colors.light.textSecondary} />
+                  <Text style={styles.emptyText}>No teams found</Text>
+                  <Text style={styles.emptySubtext}>Try searching for something else</Text>
+                </View>
+              }
             />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Feather name="inbox" size={64} color={Colors.light.textSecondary} />
-              <Text style={styles.emptyText}>No {activeTab} found</Text>
-              <Text style={styles.emptySubtext}>Try searching for something else</Text>
-            </View>
-          }
-        />
+          )}
+          
+          {activeTab === 'players' && (
+            <FlatList
+              data={players}
+              renderItem={renderPlayerItem}
+              keyExtractor={(item) => item.idPlayer}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  colors={[Colors.light.primary]}
+                  tintColor={Colors.light.primary}
+                />
+              }
+              ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                  <Feather name="inbox" size={64} color={Colors.light.textSecondary} />
+                  <Text style={styles.emptyText}>No players found</Text>
+                  <Text style={styles.emptySubtext}>Try searching for something else</Text>
+                </View>
+              }
+            />
+          )}
+          
+          {activeTab === 'leagues' && (
+            <FlatList
+              data={leagues}
+              renderItem={renderLeagueItem}
+              keyExtractor={(item) => item.idLeague}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  colors={[Colors.light.primary]}
+                  tintColor={Colors.light.primary}
+                />
+              }
+              ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                  <Feather name="inbox" size={64} color={Colors.light.textSecondary} />
+                  <Text style={styles.emptyText}>No leagues found</Text>
+                  <Text style={styles.emptySubtext}>Try searching for something else</Text>
+                </View>
+              }
+            />
+          )}
+          
+          {activeTab === 'events' && (
+            <FlatList
+              data={events}
+              renderItem={renderEventItem}
+              keyExtractor={(item) => item.idEvent}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  colors={[Colors.light.primary]}
+                  tintColor={Colors.light.primary}
+                />
+              }
+              ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                  <Feather name="inbox" size={64} color={Colors.light.textSecondary} />
+                  <Text style={styles.emptyText}>No matches found</Text>
+                  <Text style={styles.emptySubtext}>Try searching for something else</Text>
+                </View>
+              }
+            />
+          )}
+        </>
       )}
     </View>
   );
@@ -310,6 +369,7 @@ const styles = StyleSheet.create({
   header: {
     padding: Spacing.lg,
     paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
     backgroundColor: Colors.light.primary,
   },
   headerTitle: {
@@ -321,6 +381,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: Spacing.md,
     gap: Spacing.sm,
+    backgroundColor: Colors.light.background,
   },
   searchInputContainer: {
     flex: 1,
@@ -331,6 +392,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderWidth: 1,
     borderColor: Colors.light.border,
+    height: 50,
   },
   searchIcon: {
     marginRight: Spacing.sm,
@@ -345,12 +407,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.primary,
     borderRadius: BorderRadius.md,
     width: 50,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
   },
   tabsContainer: {
     paddingHorizontal: Spacing.md,
     marginBottom: Spacing.sm,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   tab: {
     flexDirection: 'row',
@@ -363,6 +428,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.card,
     borderWidth: 1,
     borderColor: Colors.light.border,
+    height: 40,
   },
   activeTab: {
     backgroundColor: Colors.light.primary + '15',
@@ -419,6 +485,7 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     flex: 1,
+    justifyContent: 'center',
   },
   cardTitle: {
     fontSize: FontSizes.md,

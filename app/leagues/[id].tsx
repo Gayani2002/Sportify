@@ -1,5 +1,5 @@
 import { Colors } from '@/constants/Colors';
-import { Spacing } from '@/constants/Spacing';
+import { FontSizes, Spacing } from '@/constants/Spacing';
 import {
     getEventsBySeason,
     listSeasons,
@@ -14,7 +14,9 @@ import {
     StandingsEntry,
     Team,
 } from '@/types/sport.types';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+
 import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
@@ -39,74 +41,122 @@ export default function LeagueDetailScreen() {
   const [selectedSeason, setSelectedSeason] = useState<string>('');
 
   useEffect(() => {
-    loadLeagueData();
+    let mounted = true;
+
+    async function loadLeague() {
+      if (!id) return;
+      setLoading(true);
+      try {
+        const [leagueData, seasonsData] = await Promise.all([
+          lookupLeague(id as string),
+          listSeasons(id as string),
+        ]);
+
+        let teamsData: Team[] = [];
+        if (leagueData?.strLeague) {
+          try {
+            teamsData = await listTeamsByLeague(leagueData.strLeague);
+          } catch (teamError) {
+            console.error('Error loading teams:', teamError);
+          }
+        }
+
+        if (!mounted) return;
+
+        setLeague(leagueData);
+        setSeasons(seasonsData);
+        setTeams(teamsData);
+
+        if (leagueData?.strCurrentSeason) {
+          setSelectedSeason(leagueData.strCurrentSeason);
+        } else if (seasonsData.length > 0) {
+          setSelectedSeason(seasonsData[0].strSeason);
+        }
+      } catch (error) {
+        console.error('Error loading league:', error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+
+    loadLeague();
+    return () => {
+      mounted = false;
+    };
   }, [id]);
 
   useEffect(() => {
-    if (selectedSeason && league) {
-      loadSeasonData();
-    }
-  }, [selectedSeason]);
+    let mounted = true;
 
-  const loadLeagueData = async () => {
-    try {
-      const [leagueData, seasonsData, teamsData] = await Promise.all([
-        lookupLeague(id as string),
-        listSeasons(id as string),
-        listTeamsByLeague(''), // Will use league name
-      ]);
-      
-      setLeague(leagueData);
-      setSeasons(seasonsData);
-      setTeams(teamsData);
-      
-      // Set current season
-      if (leagueData?.strCurrentSeason) {
-        setSelectedSeason(leagueData.strCurrentSeason);
-      } else if (seasonsData.length > 0) {
-        setSelectedSeason(seasonsData[0].strSeason);
+    async function loadSeason() {
+      if (!id || !selectedSeason) return;
+      try {
+        const [standingsData, eventsData] = await Promise.all([
+          lookupLeagueTable(id as string, selectedSeason),
+          getEventsBySeason(id as string, selectedSeason),
+        ]);
+
+        if (!mounted) return;
+
+        setStandings(standingsData);
+        setEvents(eventsData);
+      } catch (error) {
+        console.error('Error loading season data:', error);
       }
-    } catch (error) {
-      console.error('Error loading league:', error);
-    } finally {
-      setLoading(false);
     }
-  };
 
-  const loadSeasonData = async () => {
-    try {
-      const [standingsData, eventsData] = await Promise.all([
-        lookupLeagueTable(id as string, selectedSeason),
-        getEventsBySeason(id as string, selectedSeason),
-      ]);
-      
-      setStandings(standingsData);
-      setEvents(eventsData);
-    } catch (error) {
-      console.error('Error loading season data:', error);
-    }
-  };
+    loadSeason();
+    return () => {
+      mounted = false;
+    };
+  }, [id, selectedSeason]);
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={Colors.light.tint} />
+      <View style={styles.loadingContainer}>
+        <View style={styles.navbar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>League Details</Text>
+          <View style={styles.placeholder} />
+        </View>
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={Colors.light.tint} />
+        </View>
       </View>
     );
   }
 
   if (!league) {
     return (
-      <View style={styles.centered}>
-        <Text>League not found</Text>
+      <View style={styles.loadingContainer}>
+        <View style={styles.navbar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>League Details</Text>
+          <View style={styles.placeholder} />
+        </View>
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>League not found</Text>
+        </View>
       </View>
     );
   }
 
   return (
-    <>
-      <Stack.Screen options={{ title: league.strLeague }} />
-      <ScrollView style={styles.container}>
+    <View style={styles.root}>
+      <View style={styles.navbar}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Feather name="arrow-left" size={24} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.navTitle} numberOfLines={1}>
+          {league.strLeague || 'League Details'}
+        </Text>
+        <View style={styles.placeholder} />
+      </View>
+      <ScrollView style={styles.scroll}>
         {/* Header */}
         <View style={styles.header}>
           {league.strBadge && (
@@ -276,11 +326,46 @@ export default function LeagueDetailScreen() {
           )}
         </View>
       </ScrollView>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  navbar: {
+    backgroundColor: Colors.light.tint,
+    paddingTop: 50,
+    paddingBottom: 16,
+    paddingHorizontal: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backButton: {
+    padding: 8,
+  },
+  navTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: FontSizes.lg,
+    fontWeight: '700',
+    color: '#fff',
+    marginHorizontal: Spacing.sm,
+  },
+  placeholder: {
+    width: 32,
+  },
+  scroll: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
   container: {
     flex: 1,
     backgroundColor: '#fff',

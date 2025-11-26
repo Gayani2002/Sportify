@@ -1,40 +1,42 @@
-import React, { useEffect } from 'react';
+import { Colors } from '@/constants/Colors';
+import { BorderRadius, FontSizes, Spacing } from '@/constants/Spacing';
+import { useAuth } from '@/lib/auth';
+import { LoginFormValues, loginValidationSchema } from '@/utils/validation';
+import { Feather } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { Formik } from 'formik';
+import React, { useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  Alert,
-  ActivityIndicator,
+  View,
 } from 'react-native';
-import { Formik } from 'formik';
-import { useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
-import { useAppDispatch, useAppSelector } from '@/hooks/useAppDispatch';
-import { login, clearError } from '@/store/slices/authSlice';
-import { loginValidationSchema, LoginFormValues } from '@/utils/validation';
-import { Colors } from '@/constants/Colors';
-import { Spacing, FontSizes, BorderRadius } from '@/constants/Spacing';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const dispatch = useAppDispatch();
-  const { loading, error } = useAppSelector((state) => state.auth);
-
-  useEffect(() => {
-    if (error) {
-      Alert.alert('Login Failed', error);
-      dispatch(clearError());
-    }
-  }, [error]);
+  const { login: authLogin } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
 
   const handleLogin = async (values: LoginFormValues) => {
-    const result = await dispatch(login(values));
-    if (login.fulfilled.match(result)) {
+    try {
+      setSubmitting(true);
+      console.log('Login form submitted');
+      await authLogin(values.username, values.password);
+      console.log('Login completed successfully');
+      // Force navigation to tabs after successful login
       router.replace('/(tabs)');
+    } catch (err: any) {
+      console.error('Login form error:', err);
+      const message = err?.message || 'Unable to sign in. Please check your credentials and try again.';
+      Alert.alert('Login failed', message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -96,11 +98,11 @@ export default function LoginScreen() {
               )}
 
               <TouchableOpacity
-                style={[styles.button, loading && styles.buttonDisabled]}
+                style={[styles.button, submitting && styles.buttonDisabled]}
                 onPress={() => handleSubmit()}
-                disabled={loading}
+                disabled={submitting}
               >
-                {loading ? (
+                {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <Text style={styles.buttonText}>Login</Text>
@@ -112,15 +114,12 @@ export default function LoginScreen() {
                 onPress={() => router.push('/(auth)/register')}
               >
                 <Text style={styles.linkText}>
-                  Don't have an account? <Text style={styles.linkTextBold}>Register</Text>
+                  {"Don't have an account? "}
+                  <Text style={styles.linkTextBold}>Register</Text>
                 </Text>
               </TouchableOpacity>
 
-              <View style={styles.demoCredentials}>
-                <Text style={styles.demoText}>Demo Credentials:</Text>
-                <Text style={styles.demoDetail}>Username: emilys</Text>
-                <Text style={styles.demoDetail}>Password: emilyspass</Text>
-              </View>
+             
             </View>
           )}
         </Formik>

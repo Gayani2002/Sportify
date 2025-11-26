@@ -332,6 +332,12 @@ export interface SportsState {
   error: string | null;
 }
 
+export interface FavoriteItem {
+  type: 'team' | 'event';
+  id: string;
+  data: Team | Event;
+}
+
 export interface FavouritesState {
-  items: Team[];
+  items: FavoriteItem[];
 }

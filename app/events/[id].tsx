@@ -1,31 +1,37 @@
 import { Colors } from '@/constants/Colors';
-import { Spacing } from '@/constants/Spacing';
+import { FontSizes, Spacing } from '@/constants/Spacing';
 import {
-    Event,
-    EventLineup,
-    EventStatistic,
-    EventTimeline,
+  Event,
+  EventLineup,
+  EventStatistic,
+  EventTimeline,
 } from '@/types/sport.types';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
+import { useAppDispatch, useAppSelector } from '../../hooks/useAppDispatch';
 import {
-    lookupEvent,
-    lookupEventLineup,
-    lookupEventStats,
-    lookupEventTimeline,
+  lookupEvent,
+  lookupEventLineup,
+  lookupEventStats,
+  lookupEventTimeline,
 } from '../../lib/sportsApi';
+import { toggleFavouriteEvent } from '../../store/slices/favouritesSlice';
 
 export default function EventDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const favourites = useAppSelector((s) => s.favourites.items);
   const [loading, setLoading] = useState(true);
   const [event, setEvent] = useState<Event | null>(null);
   const [lineup, setLineup] = useState<EventLineup[]>([]);
@@ -60,18 +66,65 @@ export default function EventDetails() {
     return () => { mounted = false; };
   }, [id]);
 
-  if (loading) return (
-    <View style={styles.center}><ActivityIndicator size="large" color={Colors.light.tint} /></View>
-  );
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <View style={styles.navbar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>Event Details</Text>
+          <View style={styles.placeholder} />
+        </View>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={Colors.light.tint} />
+        </View>
+      </View>
+    );
+  }
 
-  if (!event) return (
-    <View style={styles.center}><Text>Event not found</Text></View>
-  );
+  if (!event) {
+    return (
+      <View style={styles.loadingContainer}>
+        <View style={styles.navbar}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Feather name="arrow-left" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.navTitle}>Event Details</Text>
+          <View style={styles.placeholder} />
+        </View>
+        <View style={styles.center}>
+          <Text style={styles.emptyText}>Event not found</Text>
+        </View>
+      </View>
+    );
+  }
+
+  const isFav = favourites.some((f) => f.type === 'event' && f.id === event.idEvent);
 
   return (
-    <ScrollView style={styles.container}>
-      <Stack.Screen options={{ title: event.strEvent || 'Event Details' }} />
+    <View style={styles.root}>
+      <View style={styles.navbar}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <Feather name="arrow-left" size={24} color="#fff" />
+        </TouchableOpacity>
+        <Text style={styles.navTitle} numberOfLines={1}>
+          {event.strEvent || 'Event Details'}
+        </Text>
+        {event ? (
+          <TouchableOpacity
+            onPress={() => dispatch(toggleFavouriteEvent(event))}
+            style={styles.navFavButton}
+            activeOpacity={0.7}
+          >
+            <Feather name="heart" size={24} color={isFav ? '#fff' : 'rgba(255,255,255,0.7)'} />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.placeholder} />
+        )}
+      </View>
       
+      <ScrollView style={styles.scroll}>
       {/* Header with scores */}
       <View style={styles.header}>
         {event.strThumb && (
@@ -221,7 +274,7 @@ export default function EventDetails() {
             {timeline.length > 0 ? (
               timeline.map((item, index) => (
                 <View key={index} style={styles.timelineItem}>
-                  <Text style={styles.timelineTime}>{item.intTime}'</Text>
+                  <Text style={styles.timelineTime}>{`${item.intTime}\u2032`}</Text>
                   <View style={styles.timelineContent}>
                     <Text style={styles.timelineTitle}>{item.strTimeline}</Text>
                     <Text style={styles.timelinePlayer}>{item.strPlayer}</Text>
@@ -253,7 +306,8 @@ export default function EventDetails() {
           </View>
         )}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -268,7 +322,41 @@ const DetailRow = ({ label, value }: { label: string; value?: string }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  navbar: {
+    backgroundColor: Colors.light.tint,
+    paddingTop: 50,
+    paddingBottom: 16,
+    paddingHorizontal: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backButton: {
+    padding: 8,
+  },
+  navTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: FontSizes.lg,
+    fontWeight: '700',
+    color: '#fff',
+    marginHorizontal: Spacing.sm,
+  },
+  navFavButton: {
+    padding: 8,
+  },
+  placeholder: {
+    width: 40,
+  },
+  scroll: {
     flex: 1,
     backgroundColor: '#fff',
   },
